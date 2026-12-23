@@ -1,0 +1,24 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { slugOf, idToHref } from '../lib.mjs';
+
+export async function getStaticPaths() {
+  const key = process.env.SITE_KEY || 'auscy';
+  const all = await getCollection('pages');
+  return all
+    .filter((e) => e.data.site === key)
+    .map((page) => ({ params: { slug: slugOf(page.data.url) }, props: { page, all } }));
+}
+
+const { page, all } = Astro.props;
+const { Content } = await render(page);
+// Pages that link up to this one (any site) become "Read next" cards, articles excepted.
+const children = all
+  .filter((e) => e.data.linksUpTo.includes(page.data.id) && e.data.role !== 'Article')
+  .map((e) => ({ page: e, href: idToHref(e.data.id, all, page.data.site) }));
+const articles = page.data.url === '/insights'
+  ? all.filter((e) => e.data.site === page.data.site && e.data.role === 'Article').sort((a, b) => a.data.id.localeCompare(b.data.id))
+  : [];
+---
+<Base page={page} all={all} children={children} articles={articles}><Content /></Base>

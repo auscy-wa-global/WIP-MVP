@@ -1,0 +1,8 @@
+---
+import { SITES } from '../sites.mjs';
+const site = SITES[process.env.SITE_KEY || 'auscy'];
+---
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Page not found | {site.name}</title><meta name="robots" content="noindex" /></head>
+<body style="font-family:system-ui,sans-serif;max-width:640px;margin:60px auto;padding:0 16px">
+<h1>That page isn't here</h1><p><a href="/">Go to the {site.name} home page</a>.</p></body></html>

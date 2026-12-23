@@ -1,0 +1,176 @@
+---
+import { SITES, FACTS, HUB } from '../sites.mjs';
+import { idToHref } from '../lib.mjs';
+
+const { page, all, children = [], articles = [] } = Astro.props;
+const d = page.data;
+const site = SITES[d.site];
+const canonical = new URL(d.url, Astro.site).href;
+const showDraft = process.env.DRAFT_BANNER !== 'off';
+const navPages = site.nav.length
+  ? site.nav.map((u) => all.find((e) => e.data.site === d.site && e.data.url === u)).filter(Boolean)
+  : all.filter((e) => e.data.site === d.site && e.data.url !== '/' && ['Pillar', 'Support', 'Brand'].includes(e.data.role))
+      .sort((a, b) => a.data.id.localeCompare(b.data.id));
+const parents = d.linksUpTo
+  .map((id) => ({ id, href: idToHref(id, all, d.site), page: all.find((e) => e.data.id === id) }))
+  .filter((p) => p.href);
+const sisters = Object.entries(SITES).filter(([k]) => k !== d.site);
+
+const org = {
+  '@context': 'https://schema.org', '@type': 'Organization',
+  name: site.name, url: `https://${site.domain}/`,
+  ...(d.site !== HUB ? { parentOrganization: { '@type': 'Organization', name: 'AusCy', url: 'https://auscy.com.au/' } } : {}),
+  ...(FACTS.email ? { email: FACTS.email } : {}),
+  ...(FACTS.phone ? { telephone: FACTS.phone } : {}),
+};
+const faqLd = d.faq.length ? {
+  '@context': 'https://schema.org', '@type': 'FAQPage',
+  mainEntity: d.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a.replace(/<[^>]+>/g, '') } })),
+} : null;
+const articleLd = d.role === 'Article' ? {
+  '@context': 'https://schema.org', '@type': 'Article', headline: d.h1, description: d.meta,
+  mainEntityOfPage: canonical, publisher: { '@type': 'Organization', name: 'AusCy' },
+} : null;
+const isHelp = site.helpLines;
+const ctaPath = d.cta && d.cta.href.startsWith('/') ? d.cta.href.split(/[?#]/)[0] : null;
+const ctaMissing = ctaPath && !all.some((e) => e.data.site === d.site && e.data.url === ctaPath)
+  ? `The ${ctaPath} page is not built yet` : null;
+---
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{d.title}</title>
+  <meta name="description" content={d.meta} />
+  <link rel="canonical" href={canonical} />
+  {d.status !== 'Live' && <meta name="robots" content="noindex" />}
+  <meta property="og:title" content={d.title} />
+  <meta property="og:description" content={d.meta} />
+  <meta property="og:url" content={canonical} />
+  <meta name="auscy:map-id" content={d.id} />
+  <meta name="auscy:primary-keyword" content={d.primary} />
+  <script type="application/ld+json" set:html={JSON.stringify(org)} />
+  {faqLd && <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />}
+  {articleLd && <script type="application/ld+json" set:html={JSON.stringify(articleLd)} />}
+  <style set:html={`:root{--accent:${site.accent};--accentDark:${site.accentDark}}`}></style>
+  <style is:global>
+    :root { --bg:#f6f7f9; --panel:#fff; --ink:#0f1b2d; --muted:#4b5a6e; --line:#dde3ea; --brand:var(--accent); --brand-ink:#fff; --warn:#fff4d6; --warn-ink:#6b4e00; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0c1320; --panel:#131c2c; --ink:#e8edf4; --muted:#a3b0c2; --line:#26324a; --brand:var(--accentDark); --brand-ink:#08101c; --warn:#3a3014; --warn-ink:#f2d88a; } }
+    :root[data-theme="dark"] { --bg:#0c1320; --panel:#131c2c; --ink:#e8edf4; --muted:#a3b0c2; --line:#26324a; --brand:var(--accentDark); --brand-ink:#08101c; --warn:#3a3014; --warn-ink:#f2d88a; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+    a { color: var(--brand); }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+    .draft { background:var(--warn); color:var(--warn-ink); font-size:13px; padding:6px 16px; text-align:center; }
+    .help { background:#c62828; color:#fff; font-weight:600; padding:10px 16px; text-align:center; position:sticky; top:0; z-index:5; font-size:15px; }
+    .help a { color:#fff; }
+    header.top { border-bottom:1px solid var(--line); background:var(--panel); }
+    header.top .wrap { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; justify-content:space-between; padding-top:14px; padding-bottom:14px; }
+    .logo { font-weight:800; font-size:20px; text-decoration:none; color:var(--ink); }
+    .logo span { color: var(--brand); }
+    nav.main { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:15px; }
+    nav.main a { color:var(--ink); text-decoration:none; }
+    nav.main a[aria-current] { color:var(--brand); font-weight:600; }
+    .btn { display:inline-block; background:var(--brand); color:var(--brand-ink); padding:12px 20px; border-radius:8px; font-weight:600; text-decoration:none; }
+    .crumbs { font-size:13px; color:var(--muted); margin:24px 0 0; }
+    h1 { font-size:clamp(28px,5vw,42px); line-height:1.15; margin:12px 0 14px; letter-spacing:-0.5px; }
+    .sub { font-size:19px; color:var(--muted); margin:0 0 20px; }
+    article h2 { font-size:23px; margin:34px 0 10px; }
+    article table { border-collapse:collapse; width:100%; font-size:15px; display:block; overflow-x:auto; }
+    article th, article td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+    article th { background:var(--panel); }
+    mark.ph { background:var(--warn); color:var(--warn-ink); padding:0 4px; border-radius:3px; }
+    .cta { margin:32px 0; padding:22px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+    .cta p { margin:8px 0 0; font-size:14px; }
+    .faq details { border-bottom:1px solid var(--line); padding:12px 0; }
+    .faq summary { font-weight:600; cursor:pointer; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin:16px 0; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; text-decoration:none; color:var(--ink); display:block; }
+    .card b { display:block; margin-bottom:4px; color:var(--brand); }
+    .card small { color:var(--muted); }
+    form.lead { display:grid; gap:12px; margin-top:16px; }
+    form.lead label { display:grid; gap:4px; font-size:15px; font-weight:600; }
+    form.lead input, form.lead select, form.lead textarea { font:inherit; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+    footer.foot { margin-top:56px; border-top:1px solid var(--line); padding:28px 0 40px; font-size:14px; color:var(--muted); }
+    footer.foot ul { list-style:none; padding:0; margin:8px 0 0; display:flex; flex-wrap:wrap; gap:6px 16px; }
+  </style>
+</head>
+<body>
+  {isHelp && <div class="help">Need help now? Call the Australian Cyber Security Hotline on <a href="tel:1300292371">1300 CYBER1 (1300 292 371)</a>, 24/7</div>}
+  {showDraft && d.status !== 'Live' && <div class="draft">Draft page {d.id} · status: {d.status} · primary keyword: “{d.primary}”. Not for publishing yet.</div>}
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="/">{d.site === 'auscy' ? <Fragment>Aus<span>Cy</span></Fragment> : site.name}</a>
+      <nav class="main" aria-label="Main">
+        {navPages.map((p) => <a href={p.data.url} aria-current={p.data.url === d.url ? 'page' : undefined}>{p.data.navLabel}</a>)}
+        <a class="btn" style="padding:8px 14px" href={site.contact}>{site.ctaLabel}</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    {parents.length > 0 && (
+      <p class="crumbs">Part of: {parents.map((p, i) => <Fragment>{i > 0 && ' · '}<a href={p.href}>{p.page.data.navLabel === 'Home' ? SITES[p.page.data.site].name : p.page.data.navLabel}</a></Fragment>)}</p>
+    )}
+    <article>
+      <h1>{d.h1}</h1>
+      {d.subhead && <p class="sub">{d.subhead}</p>}
+      <slot />
+
+      {articles.length > 0 && (
+        <div class="cards">
+          {articles.map((a) => <a class="card" href={a.data.url}><b>{a.data.h1}</b><small>{a.data.meta}</small></a>)}
+        </div>
+      )}
+
+      {d.url === '/contact' && d.site === 'auscy' && (
+        <form class="lead" method="post" action="#" aria-describedby="form-note">
+          <label>Name <input name="name" autocomplete="name" required /></label>
+          <label>Company <input name="company" autocomplete="organization" required /></label>
+          <label>Role <input name="role" /></label>
+          <label>Email <input type="email" name="email" autocomplete="email" required /></label>
+          <label>Phone (optional) <input type="tel" name="phone" autocomplete="tel" /></label>
+          <label>What would you like to discuss?
+            <select name="topic"><option>SOCI</option><option>AESCSF</option><option>Board reporting</option><option>Supplier readiness</option><option>Other</option></select>
+          </label>
+          <label>Anything else <textarea name="message" rows="4"></textarea></label>
+          <input type="hidden" name="utm_source" /><input type="hidden" name="utm_medium" /><input type="hidden" name="utm_campaign" />
+          <button class="btn" type="submit" disabled>Send</button>
+          <p id="form-note"><mark class="ph">Form not connected yet: needs the Cloudflare Worker and CRM from the build plan.</mark></p>
+        </form>
+      )}
+
+      {d.cta && (
+        <div class="cta">
+          <a class="btn" href={d.cta.href}>{d.cta.label}</a>
+          {(d.cta.note || ctaMissing) && <p><mark class="ph">{d.cta.note || ctaMissing}</mark></p>}
+        </div>
+      )}
+
+      {d.faq.length > 0 && (
+        <section class="faq">
+          <h2>Questions</h2>
+          {d.faq.map((f) => <details><summary>{f.q}</summary><p set:html={f.a} /></details>)}
+        </section>
+      )}
+
+      {children.length > 0 && (
+        <section>
+          <h2>Read next</h2>
+          <div class="cards">
+            {children.map((c) => <a class="card" href={c.href}><b>{c.page.data.navLabel}</b><small>{c.page.data.meta}</small></a>)}
+          </div>
+        </section>
+      )}
+    </article>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <div><strong>{site.name}</strong> · {site.tagline} · {FACTS.city}{FACTS.abn ? ` · ABN ${FACTS.abn}` : ''}</div>
+      {!FACTS.abn && <div><mark class="ph">Add ABN, business email and phone in src/sites.mjs</mark></div>}
+      {d.site !== HUB && <div style="margin-top:8px">Research and data from <a href="https://auscy.com.au/">AusCy</a>.</div>}
+      <ul>{sisters.map(([, s]) => <li><a href={`https://${s.domain}/`}>{s.name}</a></li>)}</ul>
+    </div>
+  </footer>
+</body>
+</html>

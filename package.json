@@ -1,0 +1,16 @@
+{
+  "name": "auscy-sites",
+  "private": true,
+  "type": "module",
+  "description": "Six AusCy network sites, one Astro project. Page list and keywords come from the AusCy keyword map.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "build:all": "node scripts/build-all.mjs",
+    "check:map": "node scripts/check-map.mjs",
+    "preview:bundle": "node scripts/preview-bundle.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.5.3"
+  }
+}
